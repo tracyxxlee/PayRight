@@ -24,8 +24,6 @@ class PriceCalculator {
             'bulk_discount': 'X個Y元',
             'custom_subtotal': '自訂小計'
         };
-
-        console.log('💰 PriceCalculator 初始化');
     }
 
     /**
@@ -37,7 +35,6 @@ class PriceCalculator {
         // 如果有自訂小計，直接使用
         if (product.promotion === this.PROMOTION_TYPES.CUSTOM_SUBTOTAL
             && product.customSubtotal !== null && product.customSubtotal !== undefined) {
-            console.log(`💵 使用自訂小計: ${product.customSubtotal} 元`);
             return product.customSubtotal;
         }
 
@@ -63,11 +60,15 @@ class PriceCalculator {
                 subtotal = this._calculateBulkDiscount(product);
                 break;
             default:
-                console.warn('⚠️ 未知的特價類型:', promotion);
+                globalThis.errorReporter?.report(
+                    'PriceCalculator.calculateSubtotal',
+                    { promotion, price, quantity },
+                    new Error('未知的特價類型'),
+                    { silent: true }
+                );
                 subtotal = this._calculateNormal(price, quantity);
         }
 
-        console.log(`💰 ${product.name} 小計: ${subtotal} 元 (${this.PROMOTION_NAMES[promotion]})`);
         return Math.round(subtotal); // 四捨五入到整數
     }
 
@@ -140,7 +141,12 @@ class PriceCalculator {
         const { quantity, bulkQuantity, bulkPrice, price } = product;
 
         if (!bulkQuantity || !bulkPrice || bulkQuantity <= 0 || bulkPrice <= 0) {
-            console.warn('⚠️ 無效的X個Y元設定，使用原價計算');
+            globalThis.errorReporter?.report(
+                'PriceCalculator._calculateBulkDiscount',
+                { quantity, bulkQuantity, bulkPrice },
+                new Error('無效的X個Y元設定'),
+                { silent: true }
+            );
             return this._calculateNormal(price, quantity);
         }
 
@@ -150,11 +156,7 @@ class PriceCalculator {
         const remaining = quantity % bulkQuantity;
 
         // 完整組的金額 + 剩餘單件的原價
-        const total = fullGroups * bulkPrice + remaining * price;
-
-        console.log(`💰 X個Y元計算: ${quantity}件 = ${fullGroups}組×${bulkPrice}元 + ${remaining}件×${price}元 = ${total}元`);
-
-        return total;
+        return fullGroups * bulkPrice + remaining * price;
     }
 
     /**
@@ -173,5 +175,3 @@ class PriceCalculator {
 
 // Create global price calculator instance
 const priceCalculator = new PriceCalculator();
-
-console.log('✅ PriceCalculator 模組已載入');

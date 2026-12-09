@@ -8,6 +8,7 @@ const www = join(root, 'www');
 const files = [
   'index.html',
   'styles.css',
+  'error-reporter.js',
   'app.js',
   'product-manager.js',
   'price-calculator.js',

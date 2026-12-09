@@ -883,6 +883,34 @@ body {
     background-color: var(--warning-color);
 }
 
+.toast.has-action {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    text-align: left;
+}
+
+.toast-message {
+    flex: 1 1 auto;
+}
+
+.toast-action-btn {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.18);
+    color: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.toast-action-btn:active {
+    background: rgba(255, 255, 255, 0.32);
+}
+
 /* ===== Responsive Adjustments ===== */
 @media (max-width: 400px) {
     :root {

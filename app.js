@@ -4,10 +4,6 @@ let currentPhoto = null; // Store current photo as base64
 // 滿 30 筆只警告，不阻擋。之後可做成設定，讓使用者依手機能力調整。
 const LIST_SIZE_WARNING = 30;
 
-console.log('🛒 別多付 App 已啟動');
-console.log('版本: 1.0.0');
-console.log('開發階段: ✅ 所有功能開發完成！');
-
 // ===== Status Bar（白底用 LIGHT = 深色圖示） =====
 function isNativeApp() {
     return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
@@ -26,7 +22,7 @@ async function configureStatusBar() {
         await window.Capacitor.nativePromise('StatusBar', 'setStyle', { style: 'LIGHT' });
         await window.Capacitor.nativePromise('StatusBar', 'setBackgroundColor', { color: '#FFFFFF' });
     } catch (error) {
-        console.warn('狀態列設定略過:', error);
+        globalThis.errorReporter?.report('app.configureStatusBar', { isNative: true }, error, { silent: true });
     }
 }
 
@@ -64,7 +60,6 @@ document.addEventListener('focusin', (e) => {
 
 // ===== Event Listeners (Placeholder) =====
 cameraBtn.addEventListener('click', () => {
-    console.log('📷 拍照按鈕被點擊');
     openCamera();
 });
 
@@ -72,19 +67,21 @@ cameraInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
 
     if (!file) {
-        console.log('❌ 沒有選擇照片');
         return;
     }
-
-    console.log('📸 照片已選擇:', file.name, `(${(file.size / 1024).toFixed(2)} KB)`);
 
     try {
         const base64 = await fileToBase64(file);
         currentPhoto = base64;
         showAddProductModal(base64);
     } catch (error) {
-        console.error('❌ 照片處理失敗:', error);
-        showToast('照片處理失敗，請重試', 'error');
+        const errorRecord = globalThis.errorReporter?.report(
+            'app.cameraInputChange',
+            { fileType: file.type || 'unknown', sizeKB: Number((file.size / 1024).toFixed(1)) },
+            error,
+            { silent: true }
+        ) ?? null;
+        showToast('照片處理失敗，請重試', 'error', { errorRecord });
     }
 
     // Reset input so same file can be selected again
@@ -92,7 +89,6 @@ cameraInput.addEventListener('change', async (e) => {
 });
 
 clearAllBtn.addEventListener('click', () => {
-    console.log('🗑️ 清空清單按鈕被點擊');
     clearShoppingList();
 });
 
@@ -256,11 +252,10 @@ async function openCamera() {
     } catch (error) {
         const message = String(error && error.message ? error.message : error || '');
         if (/cancel/i.test(message)) {
-            console.log('使用者取消拍照');
             return;
         }
-        console.error('❌ 無法開啟相機:', error);
-        showToast('無法開啟相機，請允許相機權限後重試', 'error');
+        const errorRecord = globalThis.errorReporter?.report('app.openCamera', { isNative: true, source: 'CAMERA' }, error, { silent: true }) ?? null;
+        showToast('無法開啟相機，請允許相機權限後重試', 'error', { errorRecord });
     }
 }
 
@@ -327,38 +322,40 @@ function createStoredThumbnail(base64Image) {
     return new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => {
-            let maxEdge = 1280;
-            let smallest = null;
+            try {
+                let maxEdge = 1280;
+                let smallest = null;
 
-            while (maxEdge >= 240) {
-                let quality = 0.92;
-                let encoded = renderJpeg(img, maxEdge, quality);
-                let size = dataUrlByteSize(encoded);
+                while (maxEdge >= 240) {
+                    let quality = 0.92;
+                    let encoded = renderJpeg(img, maxEdge, quality);
+                    let size = dataUrlByteSize(encoded);
 
-                while (size > THUMB_MAX_BYTES && quality > 0.4) {
-                    quality = Math.round((quality - 0.06) * 100) / 100;
-                    encoded = renderJpeg(img, maxEdge, quality);
-                    size = dataUrlByteSize(encoded);
+                    while (size > THUMB_MAX_BYTES && quality > 0.4) {
+                        quality = Math.round((quality - 0.06) * 100) / 100;
+                        encoded = renderJpeg(img, maxEdge, quality);
+                        size = dataUrlByteSize(encoded);
+                    }
+
+                    if (size <= THUMB_MAX_BYTES) {
+                        if (size >= THUMB_MIN_BYTES || smallest === null) {
+                            smallest = encoded;
+                        }
+                        if (size >= THUMB_MIN_BYTES) {
+                            resolve(encoded);
+                            return;
+                        }
+                        break;
+                    }
+
+                    maxEdge = Math.round(maxEdge * 0.75);
                 }
 
-                if (size <= THUMB_MAX_BYTES) {
-                    if (size >= THUMB_MIN_BYTES || smallest === null) {
-                        smallest = encoded;
-                    }
-                    if (size >= THUMB_MIN_BYTES) {
-                        console.log(`縮圖 ${(size / 1024).toFixed(1)} KB`);
-                        resolve(encoded);
-                        return;
-                    }
-                    break;
-                }
-
-                maxEdge = Math.round(maxEdge * 0.75);
+                const result = smallest || renderJpeg(img, 240, 0.4);
+                resolve(result);
+            } catch (error) {
+                reject(error);
             }
-
-            const result = smallest || renderJpeg(img, 240, 0.4);
-            console.log(`縮圖 ${(dataUrlByteSize(result) / 1024).toFixed(1)} KB`);
-            resolve(result);
         };
         img.onerror = () => reject(new Error('圖片無法讀取'));
         img.src = base64Image;
@@ -540,8 +537,6 @@ function renderShoppingList() {
 
     // Update total
     updateTotal();
-
-    console.log('✅ 購物清單已更新:', products.length, '項商品');
 }
 
 /**
@@ -613,7 +608,6 @@ function attachSwipeToDelete(container, item, productId) {
     };
 
     const openEdit = () => {
-        console.log('✏️ 編輯商品:', productId);
         showEditProductModal(productId);
     };
 
@@ -829,7 +823,6 @@ function showAddProductModal(photoBase64) {
 
     showModal(editProductModal);
     document.getElementById('editProductPrice').focus();
-    console.log('📝 開啟新增商品視窗');
 }
 
 /**
@@ -839,8 +832,8 @@ function showEditProductModal(productId) {
     const product = productManager.getProductById(productId);
 
     if (!product) {
-        console.error('❌ 找不到商品:', productId);
-        showToast('找不到商品', 'error');
+        const errorRecord = globalThis.errorReporter?.report('app.showEditProductModal', { productId }, new Error('找不到商品'), { silent: true }) ?? null;
+        showToast('找不到商品', 'error', { errorRecord });
         return;
     }
 
@@ -875,7 +868,6 @@ function showEditProductModal(productId) {
     document.getElementById('confirmEditBtn').textContent = '儲存變更';
 
     showModal(editProductModal);
-    console.log('📝 開啟編輯視窗:', product.name);
 }
 
 function readEditFormValues() {
@@ -927,41 +919,79 @@ function computeSubtotalFromValues(values) {
 async function saveEditedProduct() {
     if (isSavingProduct) return;
 
-    const values = readEditFormValues();
+    let values = null;
+    try {
+        values = readEditFormValues();
 
-    if (!validateEditForm(
-        values.price,
-        values.quantity,
-        values.customSubtotal,
-        values.promotion,
-        values.bulkQuantity,
-        values.bulkPrice
-    )) {
-        return;
-    }
-
-    const amountCheck = checkEditAmountLimits(values);
-    if (!amountCheck.ok) {
-        return;
-    }
-
-    if (isAddingProduct) {
-        let photo = null;
-        if (currentPhoto) {
-            isSavingProduct = true;
-            setEditSaveButtonEnabled(false);
-            try {
-                photo = await createStoredThumbnail(currentPhoto);
-            } catch (error) {
-                console.error('縮圖失敗:', error);
-                showToast('照片無法儲存，商品仍會加入', 'warning');
-            } finally {
-                isSavingProduct = false;
-                setEditSaveButtonEnabled(true);
-            }
+        if (!validateEditForm(
+            values.price,
+            values.quantity,
+            values.customSubtotal,
+            values.promotion,
+            values.bulkQuantity,
+            values.bulkPrice
+        )) {
+            return;
         }
 
-        const product = {
+        const amountCheck = checkEditAmountLimits(values);
+        if (!amountCheck.ok) {
+            return;
+        }
+
+        if (isAddingProduct) {
+            let photo = null;
+            if (currentPhoto) {
+                isSavingProduct = true;
+                setEditSaveButtonEnabled(false);
+                try {
+                    photo = await createStoredThumbnail(currentPhoto);
+                } catch (error) {
+                    const errorRecord = globalThis.errorReporter?.report('app.saveEditedProduct', { hasPhoto: Boolean(currentPhoto) }, error, { silent: true }) ?? null;
+                    showToast('照片無法儲存，商品仍會加入', 'warning', { errorRecord });
+                } finally {
+                    isSavingProduct = false;
+                    setEditSaveButtonEnabled(true);
+                }
+            }
+
+            const product = {
+                name: values.name,
+                price: values.price,
+                quantity: values.quantity,
+                promotion: values.promotion,
+                bulkQuantity: values.bulkQuantity,
+                bulkPrice: values.bulkPrice,
+                customSubtotal: values.customSubtotal,
+                subtotal: amountCheck.subtotal,
+                photo: photo
+            };
+
+            productManager.addProduct(product);
+
+            closeEditProductModal();
+            renderShoppingList();
+
+            const count = productManager.getProductCount();
+            if (count >= LIST_SIZE_WARNING) {
+                showToast(`購物清單已有 ${count} 筆，仍可繼續加入`, 'warning');
+            } else {
+                showToast('商品已加入購物清單！', 'success');
+            }
+            return;
+        }
+
+        if (!currentEditingProductId) {
+            globalThis.errorReporter?.report(
+                'app.saveEditedProduct',
+                { isAddingProduct, currentEditingProductId },
+                new Error('沒有正在編輯的商品'),
+                { silent: true }
+            );
+            return;
+        }
+
+        const success = productManager.updateProduct(currentEditingProductId, {
             name: values.name,
             price: values.price,
             quantity: values.quantity,
@@ -969,48 +999,34 @@ async function saveEditedProduct() {
             bulkQuantity: values.bulkQuantity,
             bulkPrice: values.bulkPrice,
             customSubtotal: values.customSubtotal,
-            subtotal: amountCheck.subtotal,
-            photo: photo
-        };
+            subtotal: amountCheck.subtotal
+        });
 
-        const addResult = productManager.addProduct(product);
-        console.log('✅ 商品已加入購物清單', addResult.product.serial);
-
-        closeEditProductModal();
-        renderShoppingList();
-
-        const count = productManager.getProductCount();
-        if (count >= LIST_SIZE_WARNING) {
-            showToast(`購物清單已有 ${count} 筆，仍可繼續加入`, 'warning');
+        if (success) {
+            renderShoppingList();
+            closeEditProductModal();
+            showToast('商品已更新', 'success');
         } else {
-            showToast('商品已加入購物清單！', 'success');
+            const errorRecord = globalThis.errorReporter?.report(
+                'app.saveEditedProduct',
+                { productId: currentEditingProductId, values },
+                new Error('更新失敗'),
+                { silent: true }
+            ) ?? null;
+            showToast('更新失敗', 'error', { errorRecord });
         }
-        return;
-    }
-
-    if (!currentEditingProductId) {
-        console.error('❌ 沒有正在編輯的商品');
-        return;
-    }
-
-    const success = productManager.updateProduct(currentEditingProductId, {
-        name: values.name,
-        price: values.price,
-        quantity: values.quantity,
-        promotion: values.promotion,
-        bulkQuantity: values.bulkQuantity,
-        bulkPrice: values.bulkPrice,
-        customSubtotal: values.customSubtotal,
-        subtotal: amountCheck.subtotal
-    });
-
-    if (success) {
-        renderShoppingList();
-        closeEditProductModal();
-        showToast('商品已更新', 'success');
-        console.log('✅ 商品已更新');
-    } else {
-        showToast('更新失敗', 'error');
+    } catch (error) {
+        const errorRecord = globalThis.errorReporter?.report(
+            'app.saveEditedProduct',
+            {
+                isAddingProduct,
+                productId: currentEditingProductId,
+                values
+            },
+            error,
+            { silent: true }
+        ) ?? null;
+        showToast('儲存商品時發生錯誤，請重試', 'error', { errorRecord });
     }
 }
 
@@ -1082,8 +1098,8 @@ function deleteProduct(productId, options = {}) {
     const product = productManager.getProductById(productId);
 
     if (!product) {
-        console.error('❌ 找不到商品:', productId);
-        showToast('找不到商品', 'error');
+        const errorRecord = globalThis.errorReporter?.report('app.deleteProduct', { productId, skipConfirm: Boolean(options.skipConfirm) }, new Error('找不到商品'), { silent: true }) ?? null;
+        showToast('找不到商品', 'error', { errorRecord });
         return;
     }
 
@@ -1091,12 +1107,9 @@ function deleteProduct(productId, options = {}) {
     if (!options.skipConfirm) {
         const displayName = getProductDisplayName(product.name);
         if (!confirm(`確定要刪除「${displayName}」嗎？`)) {
-            console.log('❌ 取消刪除');
             return;
         }
     }
-
-    console.log('🗑️ 刪除商品:', getProductDisplayName(product.name));
 
     // Delete from product manager
     const success = productManager.deleteProduct(productId);
@@ -1107,9 +1120,9 @@ function deleteProduct(productId, options = {}) {
 
         // Show success message
         showToast(`已刪除「${getProductDisplayName(product.name)}」`, 'success');
-        console.log('✅ 商品已刪除');
     } else {
-        showToast('刪除失敗', 'error');
+        const errorRecord = globalThis.errorReporter?.report('app.deleteProduct', { productId }, new Error('刪除失敗'), { silent: true }) ?? null;
+        showToast('刪除失敗', 'error', { errorRecord });
     }
 }
 
@@ -1126,11 +1139,8 @@ function clearShoppingList() {
 
     // Confirm clear all
     if (!confirm(`確定要清空購物清單嗎？\n（${count} 項商品）`)) {
-        console.log('❌ 取消清空');
         return;
     }
-
-    console.log('🗑️ 清空購物清單');
 
     // Clear all products
     productManager.clearAll();
@@ -1140,7 +1150,6 @@ function clearShoppingList() {
 
     // Show success message
     showToast(`已清空 ${count} 項商品`, 'success');
-    console.log('✅ 購物清單已清空');
 }
 
 // ===== Helper Functions (Placeholder) =====
@@ -1174,17 +1183,55 @@ function showFullImage(src) {
     showModal(fullImageModal);
 }
 
+let toastTimer = null;
+
 /**
  * Show toast notification
+ * 當傳入 options.errorRecord 時，顯示「複製回報」按鈕供使用者一鍵複製脫敏錯誤報告。
  */
-function showToast(message, type = 'info') {
-    toast.textContent = message;
-    toast.className = `toast show ${type}`;
+function showToast(message, type = 'info', options = {}) {
+    if (toastTimer) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+    }
 
-    setTimeout(() => {
+    const errorRecord = options && options.errorRecord ? options.errorRecord : null;
+    toast.innerHTML = '';
+
+    if (errorRecord && globalThis.errorReporter) {
+        const msgSpan = document.createElement('span');
+        msgSpan.className = 'toast-message';
+        msgSpan.textContent = message;
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'toast-action-btn';
+        copyBtn.textContent = '複製回報';
+        copyBtn.addEventListener('click', async () => {
+            const reportText = globalThis.errorReporter.formatReportText(errorRecord);
+            const copied = await copyTextToClipboard(reportText);
+            showToast(copied ? `已複製錯誤回報（${errorRecord.id}）` : '複製錯誤回報失敗', copied ? 'info' : 'error');
+        });
+
+        toast.appendChild(msgSpan);
+        toast.appendChild(copyBtn);
+        toast.className = `toast show has-action ${type}`;
+    } else {
+        toast.textContent = message;
+        toast.className = `toast show ${type}`;
+    }
+
+    const duration = errorRecord ? 6000 : 3000;
+    toastTimer = setTimeout(() => {
         toast.classList.remove('show');
-    }, 3000);
+        toastTimer = null;
+    }, duration);
 }
+
+globalThis.errorReporter?.setOnReport((record, options = {}) => {
+    const userMessage = options.userMessage || '系統發生錯誤，請複製回報提供協助';
+    showToast(userMessage, 'error', { errorRecord: record });
+});
 
 // ===== Landmine Report =====
 
@@ -1253,7 +1300,7 @@ async function copyTextToClipboard(text) {
             await navigator.clipboard.writeText(text);
             return true;
         } catch (error) {
-            console.warn('clipboard.writeText 失敗，改用 fallback:', error);
+            globalThis.errorReporter?.report('app.copyTextToClipboard', { method: 'clipboard.writeText', textLength: String(text || '').length }, error, { silent: true });
         }
     }
 
@@ -1273,7 +1320,7 @@ async function copyTextToClipboard(text) {
     try {
         copied = document.execCommand('copy');
     } catch (error) {
-        console.warn('execCommand(copy) 失敗:', error);
+        globalThis.errorReporter?.report('app.copyTextToClipboard', { method: 'execCommand', textLength: String(text || '').length }, error, { silent: true });
         copied = false;
     }
 
@@ -1333,32 +1380,48 @@ async function fallbackCopyLandmineText(text) {
 
 const LANDMINE_REPORT_CACHE_FILE = 'landmine-report.jpg';
 
-/** Android：覆寫固定快取檔後以原生 Share Intent 帶文字＋圖（writeFile 回傳 uri） */
+/** Android：有照片時覆寫快取檔帶圖分享；無照片時以純文字分享 */
 async function shareLandmineReportNative(text, photoDataUrl) {
-    const { uri } = await window.Capacitor.nativePromise('Filesystem', 'writeFile', {
-        path: LANDMINE_REPORT_CACHE_FILE,
-        data: dataUrlToBase64(photoDataUrl),
-        directory: 'CACHE'
-    });
-
-    await window.Capacitor.nativePromise('Share', 'share', {
+    const sharePayload = {
         title: '別多付・地雷回報',
         text,
-        files: [uri],
         dialogTitle: '分享地雷回報'
-    });
+    };
+
+    if (typeof photoDataUrl === 'string' && photoDataUrl.trim()) {
+        const { uri } = await window.Capacitor.nativePromise('Filesystem', 'writeFile', {
+            path: LANDMINE_REPORT_CACHE_FILE,
+            data: dataUrlToBase64(photoDataUrl),
+            directory: 'CACHE'
+        });
+        sharePayload.files = [uri];
+    }
+
+    await window.Capacitor.nativePromise('Share', 'share', sharePayload);
 }
 
 /** 瀏覽器：Web Share Level 2 */
 async function shareLandmineReportWeb(text, photoDataUrl) {
-    const blob = await (await fetch(photoDataUrl)).blob();
-    const files = [new File([blob], '地雷回報.jpg', { type: blob.type || 'image/jpeg' })];
-    if (!navigator.share || !navigator.canShare || !navigator.canShare({ files })) {
+    if (!navigator.share) {
         return false;
     }
+
+    if (typeof photoDataUrl === 'string' && photoDataUrl.trim()) {
+        const blob = await (await fetch(photoDataUrl)).blob();
+        const files = [new File([blob], '地雷回報.jpg', { type: blob.type || 'image/jpeg' })];
+        if (!navigator.canShare || !navigator.canShare({ files })) {
+            return false;
+        }
+        await navigator.share({
+            text,
+            files,
+            title: '別多付・地雷回報'
+        });
+        return true;
+    }
+
     await navigator.share({
         text,
-        files,
         title: '別多付・地雷回報'
     });
     return true;
@@ -1399,7 +1462,12 @@ async function shareLandmineReport() {
         if (isShareCancelled(error)) {
             return;
         }
-        console.warn('分享回報失敗，改複製文字:', error);
+        globalThis.errorReporter?.report(
+            'app.shareLandmineReport',
+            { hasPhoto: Boolean(photoDataUrl), text },
+            error,
+            { silent: true }
+        );
         await fallbackCopyLandmineText(text);
     } finally {
         if (shareBtn) {
@@ -1443,7 +1511,7 @@ function getCurrentPosition(timeoutMs = 4000) {
                 });
             },
             (error) => {
-                console.warn('取得定位失敗，改開一般全聯搜尋:', error);
+                globalThis.errorReporter?.report('app.getCurrentPosition', { timeoutMs }, error, { silent: true });
                 resolve(null);
             },
             {
@@ -1465,6 +1533,9 @@ async function openPxmartOnMap() {
         const coords = await getCurrentPosition();
         openExternalUrl(buildPxmartMapsUrl(coords));
         showToast(coords ? '已開啟附近的全聯搜尋' : '已開啟全聯地圖搜尋', 'info');
+    } catch (error) {
+        const errorRecord = globalThis.errorReporter?.report('app.openPxmartOnMap', { isNative: isNativeApp() }, error, { silent: true }) ?? null;
+        showToast('無法開啟地圖搜尋，請重試', 'error', { errorRecord });
     } finally {
         if (btn) {
             btn.disabled = false;
@@ -1501,12 +1572,28 @@ async function copyLandmineReport() {
         return;
     }
 
-    const copied = await copyTextToClipboard(text);
-    if (copied) {
-        showToast('已複製文字，可貼文後再附上標籤照片', 'success');
-        closeLandmineReportModal();
-    } else {
-        showToast('複製失敗，請手動選取文字再複製', 'error');
+    try {
+        const copied = await copyTextToClipboard(text);
+        if (copied) {
+            showToast('已複製文字，可貼文後再附上標籤照片', 'success');
+            closeLandmineReportModal();
+        } else {
+            const errorRecord = globalThis.errorReporter?.report(
+                'app.copyLandmineReport',
+                { text, isSecureContext: window.isSecureContext, hasClipboard: Boolean(navigator.clipboard) },
+                new Error('剪貼簿複製失敗'),
+                { silent: true }
+            ) ?? null;
+            showToast('複製失敗，請手動選取文字再複製', 'error', { errorRecord });
+        }
+    } catch (error) {
+        const errorRecord = globalThis.errorReporter?.report(
+            'app.copyLandmineReport',
+            { text, isSecureContext: window.isSecureContext, hasClipboard: Boolean(navigator.clipboard) },
+            error,
+            { silent: true }
+        ) ?? null;
+        showToast('複製失敗，請重試', 'error', { errorRecord });
     }
 }
 
@@ -1529,12 +1616,10 @@ document.getElementById('editPhotoPreview').addEventListener('click', () => {
 
 // Edit modal actions
 document.getElementById('cancelEditBtn').addEventListener('click', () => {
-    console.log(isAddingProduct ? '❌ 取消加入商品' : '❌ 取消編輯');
     closeEditProductModal();
 });
 
 document.getElementById('confirmEditBtn').addEventListener('click', () => {
-    console.log(isAddingProduct ? '✅ 確認加入' : '✅ 確認編輯');
     saveEditedProduct();
 });
 

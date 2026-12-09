@@ -8,7 +8,6 @@ class ProductManager {
     constructor() {
         this.products = [];
         this.nextSerial = 1;
-        console.log('📦 ProductManager 初始化');
     }
 
     cloneProduct(product) {
@@ -20,8 +19,6 @@ class ProductManager {
      * @returns {{ product: Object }}
      */
     addProduct(product) {
-        console.log('➕ 新增商品:', product.name);
-
         const serial = this.nextSerial;
         this.nextSerial += 1;
 
@@ -41,7 +38,6 @@ class ProductManager {
         };
 
         this.products.unshift(stored);
-        console.log('✅ 新商品已加入最上方:', stored);
         return { product: this.cloneProduct(stored) };
     }
 
@@ -50,12 +46,9 @@ class ProductManager {
      * @returns {Object|null} 更新後的複本；找不到時為 null
      */
     updateProduct(productId, updates) {
-        console.log('✏️ 更新商品:', productId, updates);
-
         const product = this.products.find(p => p.id === String(productId));
 
         if (!product) {
-            console.error('❌ 找不到商品:', productId);
             return null;
         }
 
@@ -68,7 +61,6 @@ class ProductManager {
         Object.assign(product, safeUpdates);
         product.timestamp = Date.now();
 
-        console.log('✅ 商品已更新:', product);
         return this.cloneProduct(product);
     }
 
@@ -76,17 +68,13 @@ class ProductManager {
      * 刪除商品
      */
     deleteProduct(productId) {
-        console.log('🗑️ 刪除商品:', productId);
-
         const index = this.products.findIndex(p => p.id === String(productId));
 
         if (index === -1) {
-            console.error('❌ 找不到商品:', productId);
             return false;
         }
 
-        const deletedProduct = this.products.splice(index, 1)[0];
-        console.log('✅ 商品已刪除:', deletedProduct);
+        this.products.splice(index, 1);
         return true;
     }
 
@@ -94,7 +82,6 @@ class ProductManager {
      * 清空所有商品。流水號繼續往下編，不重用已刪除的號碼。
      */
     clearAll() {
-        console.log('🧹 清空所有商品');
         this.products = [];
     }
 
@@ -129,5 +116,3 @@ class ProductManager {
 }
 
 const productManager = new ProductManager();
-
-console.log('✅ Product Manager 模組已載入');
