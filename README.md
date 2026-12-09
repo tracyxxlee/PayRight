@@ -82,7 +82,7 @@
 | 清單管理 | 流水號辨識；品名可重複；點選編輯；左右滑刪除；清空清單 |
 | 照片 | 壓縮後暫存在該筆商品；點擊可放大 |
 | 特價 | 無特價、買一送一、買二送一、第二件半價、X個Y元、自訂小計 |
-| 地雷回報 | 編輯商品可複製「日期／分店／品名／貨架價格／結帳金額」文案到剪貼簿；可用地圖搜尋「全聯」協助填分店名 |
+| 地雷回報 | 編輯商品可系統分享「文案＋標籤照片」；亦可只複製文字；可用地圖搜尋「全聯」協助填分店名 |
 | 資料 | 僅存在本次開啟的記憶體，關閉或重新整理即清空 |
 
 ### 快速開始（瀏覽器）
@@ -136,6 +136,8 @@ npm run android:open
 改完 HTML / JS / CSS 後再執行一次 `npm run cap:sync`，原生專案才會吃到新的網頁。
 
 拍照：瀏覽器使用頁面上的檔案輸入（`capture="environment"`）；Android App 內則透過 Capacitor Camera 叫起系統相機。
+
+地雷回報分享：瀏覽器走 Web Share（文字＋圖）；Android App 則先把標籤圖寫入快取，再以 `@capacitor/share` 開啟系統分享（因 WebView 通常不支援帶檔的 `navigator.share`）。
 
 狀態列／導覽列：Android App 永久顯示系統狀態列與底部導覽列（不進 immersive 全螢幕）。Status Bar 設為 `LIGHT`（深色圖示）與白底；`overlaysWebView: false`，並在 Android 15 以 `windowOptOutEdgeToEdgeEnforcement` 退出強制 edge-to-edge，避免內容壓在系統列底下。
 

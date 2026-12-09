@@ -17,6 +17,8 @@
   },
   "dependencies": {
     "@capacitor/camera": "^7.0.5",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/share": "^7.0.4",
     "@capacitor/status-bar": "^7.0.6"
   }
 }

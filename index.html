@@ -140,7 +140,10 @@
                         aria-label="關閉">&times;</button>
                 </div>
                 <div class="modal-body">
-                    <p class="landmine-report-hint">複製文案後可貼到社團或訊息，提醒其他用戶注意標價差異。</p>
+                    <p class="landmine-report-hint">分享文案與標籤照片到社團或訊息，提醒其他用戶注意標價差異。</p>
+                    <div class="landmine-report-photo">
+                        <img id="landmineReportPhoto" src="" alt="商品標籤照片">
+                    </div>
                     <dl class="landmine-report-summary">
                         <div class="landmine-report-row">
                             <dt>日期</dt>
@@ -170,9 +173,10 @@
                         <small class="form-hint">會開啟地圖並搜尋「全聯」；確認店名後填回此欄</small>
                     </div>
                 </div>
-                <div class="form-actions">
+                <div class="form-actions landmine-report-actions">
+                    <button type="button" id="shareLandmineReportBtn" class="btn-primary landmine-share-btn">分享回報</button>
                     <button type="button" id="cancelLandmineReportBtn" class="btn-secondary">取消</button>
-                    <button type="button" id="copyLandmineReportBtn" class="btn-primary">複製到剪貼簿</button>
+                    <button type="button" id="copyLandmineReportBtn" class="btn-secondary">複製文字</button>
                 </div>
             </div>
         </div>

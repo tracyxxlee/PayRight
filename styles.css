@@ -756,6 +756,29 @@ body {
     color: var(--text-secondary);
 }
 
+.landmine-report-photo {
+    margin-bottom: var(--spacing-md);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+}
+
+.landmine-report-photo img {
+    display: block;
+    width: 100%;
+    max-height: 180px;
+    object-fit: cover;
+}
+
+.landmine-report-actions {
+    flex-wrap: wrap;
+}
+
+.landmine-share-btn {
+    flex: 1 1 100%;
+}
+
 .landmine-report-summary {
     margin: 0 0 var(--spacing-md);
     padding: var(--spacing-md);

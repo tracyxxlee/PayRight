@@ -1275,6 +1275,170 @@ async function copyTextToClipboard(text) {
     return copied;
 }
 
+/** 地雷回報用標籤照片（與編輯預覽同步） */
+function getLandmineReportPhoto() {
+    const preview = document.getElementById('editPhotoPreview');
+    return preview && preview.src ? preview.src : currentPhoto;
+}
+
+function dataUrlToFile(dataUrl, fileName = '地雷回報.jpg') {
+    const parts = dataUrl.split(',');
+    const mimeMatch = parts[0].match(/:(.*?);/);
+    const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    const binary = atob(parts[1] || '');
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return new File([bytes], fileName, { type: mime });
+}
+
+function dataUrlToBase64(dataUrl) {
+    const comma = String(dataUrl).indexOf(',');
+    return comma >= 0 ? String(dataUrl).slice(comma + 1) : String(dataUrl);
+}
+
+function buildCurrentLandmineReportText() {
+    const fields = getLandmineReportFields();
+    if (!fields) {
+        return null;
+    }
+
+    const date = document.getElementById('landmineReportDate').textContent || getLocalDateString();
+    const storeName = document.getElementById('landmineReportStore').value.trim();
+    const checkoutAmount = readPositiveInteger(document.getElementById('landmineReportCheckout').value);
+    const checkoutLabel = Number.isFinite(checkoutAmount)
+        ? `${formatAmount(checkoutAmount)} 元`
+        : '（未填）';
+
+    return buildLandmineReportText({
+        date,
+        storeName,
+        name: fields.name,
+        priceLabel: fields.priceLabel,
+        checkoutLabel
+    });
+}
+
+function canShareLandmineFiles(files) {
+    return typeof navigator.share === 'function'
+        && typeof navigator.canShare === 'function'
+        && navigator.canShare({ files });
+}
+
+function isShareCancelled(error) {
+    if (!error) {
+        return false;
+    }
+    if (error.name === 'AbortError') {
+        return true;
+    }
+    const message = String(error.message || error).toLowerCase();
+    return message.includes('cancel') || message.includes('abort') || message.includes('dismiss');
+}
+
+async function fallbackCopyLandmineText(text) {
+    const copied = await copyTextToClipboard(text);
+    if (copied) {
+        showToast('文字已複製，請手動附上標籤照片', 'warning');
+        closeLandmineReportModal();
+        return true;
+    }
+    showToast('無法分享，請改用複製文字', 'error');
+    return false;
+}
+
+/** Android：寫入快取後以原生 Share Intent 帶文字＋圖 */
+async function shareLandmineReportNative(text, photoDataUrl) {
+    const path = `landmine-report-${Date.now()}.jpg`;
+    await window.Capacitor.nativePromise('Filesystem', 'writeFile', {
+        path,
+        data: dataUrlToBase64(photoDataUrl),
+        directory: 'CACHE'
+    });
+    const result = await window.Capacitor.nativePromise('Filesystem', 'getUri', {
+        path,
+        directory: 'CACHE'
+    });
+    const uri = result && result.uri;
+    if (!uri) {
+        throw new Error('無法取得分享用檔案路徑');
+    }
+
+    await window.Capacitor.nativePromise('Share', 'share', {
+        title: '別多付・地雷回報',
+        text,
+        files: [uri],
+        dialogTitle: '分享地雷回報'
+    });
+}
+
+/** 瀏覽器：Web Share Level 2 */
+async function shareLandmineReportWeb(text, photoDataUrl) {
+    const file = dataUrlToFile(photoDataUrl);
+    const files = [file];
+    if (!canShareLandmineFiles(files)) {
+        return false;
+    }
+    await navigator.share({
+        text,
+        files,
+        title: '別多付・地雷回報'
+    });
+    return true;
+}
+
+async function shareLandmineReport() {
+    const text = buildCurrentLandmineReportText();
+    if (!text) {
+        showToast('請先填寫品名與價格後再回報', 'warning');
+        closeLandmineReportModal();
+        return;
+    }
+
+    const photoDataUrl = getLandmineReportPhoto();
+    const shareBtn = document.getElementById('shareLandmineReportBtn');
+    if (shareBtn) {
+        shareBtn.disabled = true;
+    }
+
+    try {
+        if (isNativeApp()) {
+            const copied = await copyTextToClipboard(text);
+            if (copied) {
+                showToast('文字已複製，若 App 未帶入可直接貼上', 'info');
+            }
+            await shareLandmineReportNative(text, photoDataUrl);
+            if (copied) {
+                showToast('已開啟分享（文字也在剪貼簿，可直接貼上）', 'success');
+            } else {
+                showToast('已開啟分享', 'success');
+            }
+            closeLandmineReportModal();
+            return;
+        }
+
+        const shared = await shareLandmineReportWeb(text, photoDataUrl);
+        if (shared) {
+            showToast('已開啟分享', 'success');
+            closeLandmineReportModal();
+            return;
+        }
+
+        await fallbackCopyLandmineText(text);
+    } catch (error) {
+        if (isShareCancelled(error)) {
+            return;
+        }
+        console.warn('分享回報失敗，改複製文字:', error);
+        await fallbackCopyLandmineText(text);
+    } finally {
+        if (shareBtn) {
+            shareBtn.disabled = false;
+        }
+    }
+}
+
 const PXMART_MAP_QUERY = '全聯';
 
 function buildPxmartMapsUrl(coords) {
@@ -1350,6 +1514,7 @@ function openLandmineReportModal() {
     document.getElementById('landmineReportDate').textContent = date;
     document.getElementById('landmineReportName').textContent = fields.name;
     document.getElementById('landmineReportPrice').textContent = fields.priceLabel;
+    document.getElementById('landmineReportPhoto').src = getLandmineReportPhoto();
     document.getElementById('landmineReportCheckout').value = '';
     document.getElementById('landmineReportStore').value = '';
     showModal(landmineReportModal);
@@ -1360,30 +1525,16 @@ function closeLandmineReportModal() {
 }
 
 async function copyLandmineReport() {
-    const fields = getLandmineReportFields();
-    if (!fields) {
+    const text = buildCurrentLandmineReportText();
+    if (!text) {
         showToast('請先填寫品名與價格後再回報', 'warning');
         closeLandmineReportModal();
         return;
     }
 
-    const date = document.getElementById('landmineReportDate').textContent || getLocalDateString();
-    const storeName = document.getElementById('landmineReportStore').value.trim();
-    const checkoutAmount = readPositiveInteger(document.getElementById('landmineReportCheckout').value);
-    const checkoutLabel = Number.isFinite(checkoutAmount)
-        ? `${formatAmount(checkoutAmount)} 元`
-        : '（未填）';
-    const text = buildLandmineReportText({
-        date,
-        storeName,
-        name: fields.name,
-        priceLabel: fields.priceLabel,
-        checkoutLabel
-    });
-
     const copied = await copyTextToClipboard(text);
     if (copied) {
-        showToast('已複製到剪貼簿，可貼文提醒其他人', 'success');
+        showToast('已複製文字，可貼文後再附上標籤照片', 'success');
         closeLandmineReportModal();
     } else {
         showToast('複製失敗，請手動選取文字再複製', 'error');
@@ -1428,6 +1579,10 @@ document.getElementById('closeLandmineReportBtn').addEventListener('click', () =
 
 document.getElementById('cancelLandmineReportBtn').addEventListener('click', () => {
     closeLandmineReportModal();
+});
+
+document.getElementById('shareLandmineReportBtn').addEventListener('click', () => {
+    shareLandmineReport();
 });
 
 document.getElementById('copyLandmineReportBtn').addEventListener('click', () => {
