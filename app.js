@@ -286,8 +286,14 @@ function fileToBase64(file) {
 const THUMB_MIN_BYTES = 80 * 1024;
 const THUMB_MAX_BYTES = 150 * 1024;
 
+function dataUrlToBase64(dataUrl) {
+    const str = String(dataUrl);
+    const comma = str.indexOf(',');
+    return comma >= 0 ? str.slice(comma + 1) : str;
+}
+
 function dataUrlByteSize(dataUrl) {
-    const base64 = String(dataUrl).split(',')[1] || '';
+    const base64 = dataUrlToBase64(dataUrl);
     const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
     return Math.floor((base64.length * 3) / 4) - padding;
 }
@@ -1281,23 +1287,6 @@ function getLandmineReportPhoto() {
     return preview && preview.src ? preview.src : currentPhoto;
 }
 
-function dataUrlToFile(dataUrl, fileName = '地雷回報.jpg') {
-    const parts = dataUrl.split(',');
-    const mimeMatch = parts[0].match(/:(.*?);/);
-    const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-    const binary = atob(parts[1] || '');
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
-    }
-    return new File([bytes], fileName, { type: mime });
-}
-
-function dataUrlToBase64(dataUrl) {
-    const comma = String(dataUrl).indexOf(',');
-    return comma >= 0 ? String(dataUrl).slice(comma + 1) : String(dataUrl);
-}
-
 function buildCurrentLandmineReportText() {
     const fields = getLandmineReportFields();
     if (!fields) {
@@ -1318,12 +1307,6 @@ function buildCurrentLandmineReportText() {
         priceLabel: fields.priceLabel,
         checkoutLabel
     });
-}
-
-function canShareLandmineFiles(files) {
-    return typeof navigator.share === 'function'
-        && typeof navigator.canShare === 'function'
-        && navigator.canShare({ files });
 }
 
 function isShareCancelled(error) {
@@ -1348,22 +1331,15 @@ async function fallbackCopyLandmineText(text) {
     return false;
 }
 
-/** Android：寫入快取後以原生 Share Intent 帶文字＋圖 */
+const LANDMINE_REPORT_CACHE_FILE = 'landmine-report.jpg';
+
+/** Android：覆寫固定快取檔後以原生 Share Intent 帶文字＋圖（writeFile 回傳 uri） */
 async function shareLandmineReportNative(text, photoDataUrl) {
-    const path = `landmine-report-${Date.now()}.jpg`;
-    await window.Capacitor.nativePromise('Filesystem', 'writeFile', {
-        path,
+    const { uri } = await window.Capacitor.nativePromise('Filesystem', 'writeFile', {
+        path: LANDMINE_REPORT_CACHE_FILE,
         data: dataUrlToBase64(photoDataUrl),
         directory: 'CACHE'
     });
-    const result = await window.Capacitor.nativePromise('Filesystem', 'getUri', {
-        path,
-        directory: 'CACHE'
-    });
-    const uri = result && result.uri;
-    if (!uri) {
-        throw new Error('無法取得分享用檔案路徑');
-    }
 
     await window.Capacitor.nativePromise('Share', 'share', {
         title: '別多付・地雷回報',
@@ -1375,9 +1351,9 @@ async function shareLandmineReportNative(text, photoDataUrl) {
 
 /** 瀏覽器：Web Share Level 2 */
 async function shareLandmineReportWeb(text, photoDataUrl) {
-    const file = dataUrlToFile(photoDataUrl);
-    const files = [file];
-    if (!canShareLandmineFiles(files)) {
+    const blob = await (await fetch(photoDataUrl)).blob();
+    const files = [new File([blob], '地雷回報.jpg', { type: blob.type || 'image/jpeg' })];
+    if (!navigator.share || !navigator.canShare || !navigator.canShare({ files })) {
         return false;
     }
     await navigator.share({
@@ -1405,15 +1381,8 @@ async function shareLandmineReport() {
     try {
         if (isNativeApp()) {
             const copied = await copyTextToClipboard(text);
-            if (copied) {
-                showToast('文字已複製，若 App 未帶入可直接貼上', 'info');
-            }
             await shareLandmineReportNative(text, photoDataUrl);
-            if (copied) {
-                showToast('已開啟分享（文字也在剪貼簿，可直接貼上）', 'success');
-            } else {
-                showToast('已開啟分享', 'success');
-            }
+            showToast(copied ? '已開啟分享（文字也在剪貼簿，可直接貼上）' : '已開啟分享', 'success');
             closeLandmineReportModal();
             return;
         }
