@@ -44,6 +44,7 @@ const clearAllBtn = document.getElementById('clearAllBtn');
 // Modals
 const fullImageModal = document.getElementById('fullImageModal');
 const editProductModal = document.getElementById('editProductModal');
+const landmineReportModal = document.getElementById('landmineReportModal');
 const toast = document.getElementById('toast');
 
 // 點進欄位時全選內容，並清掉上次儲存留下的金額上限錯誤
@@ -799,6 +800,7 @@ function setEditPhotoPreview(photo) {
 
 function closeEditProductModal() {
     if (isSavingProduct) return;
+    closeLandmineReportModal();
     hideModal(editProductModal);
     currentEditingProductId = null;
     isAddingProduct = false;
@@ -1178,6 +1180,216 @@ function showToast(message, type = 'info') {
     }, 3000);
 }
 
+// ===== Landmine Report =====
+
+/** 本機當天日期 YYYY-MM-DD */
+function getLocalDateString(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+/**
+ * 從編輯表單取出地雷回報所需的品名與可發文價格
+ * @returns {{ name: string, priceLabel: string } | null}
+ */
+function getLandmineReportFields() {
+    const name = document.getElementById('editProductName').value.trim();
+    const promotion = document.getElementById('editPromotionType').value;
+
+    if (!name) {
+        return null;
+    }
+
+    if (promotion === 'bulk_discount') {
+        const bulkQuantity = readPositiveInteger(document.getElementById('editBulkQuantity').value);
+        const bulkPrice = readPositiveInteger(document.getElementById('editBulkPrice').value);
+        if (!Number.isFinite(bulkQuantity) || !Number.isFinite(bulkPrice)) {
+            return null;
+        }
+        return { name, priceLabel: `${bulkQuantity}個${bulkPrice}元` };
+    }
+
+    if (promotion === 'custom_subtotal') {
+        const customSubtotal = readPositiveInteger(document.getElementById('editCustomSubtotal').value);
+        if (!Number.isFinite(customSubtotal)) {
+            return null;
+        }
+        return { name, priceLabel: `自訂小計 ${formatAmount(customSubtotal)} 元` };
+    }
+
+    const price = readPositiveInteger(document.getElementById('editProductPrice').value);
+    if (!Number.isFinite(price)) {
+        return null;
+    }
+    return { name, priceLabel: `${formatAmount(price)} 元` };
+}
+
+function buildLandmineReportText({ date, storeName, name, priceLabel, checkoutLabel }) {
+    const storeLine = storeName ? storeName : '（未填）';
+    const checkoutLine = checkoutLabel === '（未填）'
+        ? `⚠️ 實際結帳金額：${checkoutLabel}`
+        : `⚠️ 實際結帳金額：${checkoutLabel}（與貨架標價不符，請注意）`;
+    return [
+        '【別多付・地雷回報】',
+        `日期：${date}`,
+        `分店：${storeLine}`,
+        `品名：${name}`,
+        `貨架價格：${priceLabel}`,
+        checkoutLine
+    ].join('\n');
+}
+
+async function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch (error) {
+            console.warn('clipboard.writeText 失敗，改用 fallback:', error);
+        }
+    }
+
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '0';
+    textarea.style.left = '0';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+
+    let copied = false;
+    try {
+        copied = document.execCommand('copy');
+    } catch (error) {
+        console.warn('execCommand(copy) 失敗:', error);
+        copied = false;
+    }
+
+    document.body.removeChild(textarea);
+    return copied;
+}
+
+const PXMART_MAP_QUERY = '全聯';
+
+function buildPxmartMapsUrl(coords) {
+    if (coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
+        const { latitude, longitude } = coords;
+        return `https://www.google.com/maps/search/${encodeURIComponent(PXMART_MAP_QUERY)}/@${latitude},${longitude},15z`;
+    }
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(PXMART_MAP_QUERY)}`;
+}
+
+function openExternalUrl(url) {
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+}
+
+function getCurrentPosition(timeoutMs = 4000) {
+    return new Promise((resolve) => {
+        if (!navigator.geolocation) {
+            resolve(null);
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                resolve({
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude
+                });
+            },
+            (error) => {
+                console.warn('取得定位失敗，改開一般全聯搜尋:', error);
+                resolve(null);
+            },
+            {
+                enableHighAccuracy: false,
+                timeout: timeoutMs,
+                maximumAge: 60_000
+            }
+        );
+    });
+}
+
+async function openPxmartOnMap() {
+    const btn = document.getElementById('openPxmartMapBtn');
+    if (btn) {
+        btn.disabled = true;
+    }
+
+    try {
+        const coords = await getCurrentPosition();
+        openExternalUrl(buildPxmartMapsUrl(coords));
+        showToast(coords ? '已開啟附近的全聯搜尋' : '已開啟全聯地圖搜尋', 'info');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+        }
+    }
+}
+
+function openLandmineReportModal() {
+    const fields = getLandmineReportFields();
+    if (!fields) {
+        showToast('請先填寫品名與價格後再回報', 'warning');
+        return;
+    }
+
+    const date = getLocalDateString();
+    document.getElementById('landmineReportDate').textContent = date;
+    document.getElementById('landmineReportName').textContent = fields.name;
+    document.getElementById('landmineReportPrice').textContent = fields.priceLabel;
+    document.getElementById('landmineReportCheckout').value = '';
+    document.getElementById('landmineReportStore').value = '';
+    showModal(landmineReportModal);
+}
+
+function closeLandmineReportModal() {
+    hideModal(landmineReportModal);
+}
+
+async function copyLandmineReport() {
+    const fields = getLandmineReportFields();
+    if (!fields) {
+        showToast('請先填寫品名與價格後再回報', 'warning');
+        closeLandmineReportModal();
+        return;
+    }
+
+    const date = document.getElementById('landmineReportDate').textContent || getLocalDateString();
+    const storeName = document.getElementById('landmineReportStore').value.trim();
+    const checkoutAmount = readPositiveInteger(document.getElementById('landmineReportCheckout').value);
+    const checkoutLabel = Number.isFinite(checkoutAmount)
+        ? `${formatAmount(checkoutAmount)} 元`
+        : '（未填）';
+    const text = buildLandmineReportText({
+        date,
+        storeName,
+        name: fields.name,
+        priceLabel: fields.priceLabel,
+        checkoutLabel
+    });
+
+    const copied = await copyTextToClipboard(text);
+    if (copied) {
+        showToast('已複製到剪貼簿，可貼文提醒其他人', 'success');
+        closeLandmineReportModal();
+    } else {
+        showToast('複製失敗，請手動選取文字再複製', 'error');
+    }
+}
+
 // ===== Modal Close Buttons =====
 document.getElementById('closeEditBtn').addEventListener('click', () => {
     closeEditProductModal();
@@ -1206,12 +1418,34 @@ document.getElementById('confirmEditBtn').addEventListener('click', () => {
     saveEditedProduct();
 });
 
+document.getElementById('landmineReportBtn').addEventListener('click', () => {
+    openLandmineReportModal();
+});
+
+document.getElementById('closeLandmineReportBtn').addEventListener('click', () => {
+    closeLandmineReportModal();
+});
+
+document.getElementById('cancelLandmineReportBtn').addEventListener('click', () => {
+    closeLandmineReportModal();
+});
+
+document.getElementById('copyLandmineReportBtn').addEventListener('click', () => {
+    copyLandmineReport();
+});
+
+document.getElementById('openPxmartMapBtn').addEventListener('click', () => {
+    openPxmartOnMap();
+});
+
 // Close modal when clicking outside
-[editProductModal, fullImageModal].forEach(modal => {
+[editProductModal, landmineReportModal, fullImageModal].forEach(modal => {
     modal.addEventListener('click', (e) => {
         if (e.target === modal) {
             if (modal === editProductModal) {
                 closeEditProductModal();
+            } else if (modal === landmineReportModal) {
+                closeLandmineReportModal();
             } else {
                 hideModal(modal);
             }

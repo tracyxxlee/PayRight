@@ -123,9 +123,56 @@
 
                     <div class="validation-error form-actions-error" id="editAmountError"></div>
                 </div>
+                <button type="button" id="landmineReportBtn" class="btn-landmine-report">地雷回報</button>
                 <div class="form-actions">
                     <button id="cancelEditBtn" class="btn-secondary">取消</button>
                     <button id="confirmEditBtn" class="btn-primary">儲存</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Landmine Report Modal -->
+        <div id="landmineReportModal" class="modal landmine-report-modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>地雷回報</h3>
+                    <button type="button" class="btn-close" id="closeLandmineReportBtn"
+                        aria-label="關閉">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p class="landmine-report-hint">複製文案後可貼到社團或訊息，提醒其他用戶注意標價差異。</p>
+                    <dl class="landmine-report-summary">
+                        <div class="landmine-report-row">
+                            <dt>日期</dt>
+                            <dd id="landmineReportDate"></dd>
+                        </div>
+                        <div class="landmine-report-row">
+                            <dt>品名</dt>
+                            <dd id="landmineReportName"></dd>
+                        </div>
+                        <div class="landmine-report-row">
+                            <dt>貨架價格</dt>
+                            <dd id="landmineReportPrice"></dd>
+                        </div>
+                    </dl>
+                    <div class="form-group">
+                        <label for="landmineReportCheckout">結帳金額</label>
+                        <input type="number" id="landmineReportCheckout" class="form-input"
+                            placeholder="實際結帳金額（元）" step="1" min="1" inputmode="numeric">
+                    </div>
+                    <div class="form-group">
+                        <div class="landmine-store-label-row">
+                            <label for="landmineReportStore">分店名稱</label>
+                            <button type="button" id="openPxmartMapBtn" class="btn-map-lookup">用地圖找全聯</button>
+                        </div>
+                        <input type="text" id="landmineReportStore" class="form-input"
+                            placeholder="例如：全聯某某店（選填）" autocomplete="off">
+                        <small class="form-hint">會開啟地圖並搜尋「全聯」；確認店名後填回此欄</small>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" id="cancelLandmineReportBtn" class="btn-secondary">取消</button>
+                    <button type="button" id="copyLandmineReportBtn" class="btn-primary">複製到剪貼簿</button>
                 </div>
             </div>
         </div>
