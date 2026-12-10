@@ -526,7 +526,7 @@ function renderShoppingList() {
     document.querySelector('.main-content')?.classList.toggle('has-products', hasProducts);
 
     // Clear existing products
-    const existingProducts = shoppingList.querySelectorAll('.product-swipe-container');
+    const existingProducts = shoppingList.querySelectorAll('.product-item');
     existingProducts.forEach(item => item.remove());
 
     // Render each product
@@ -540,12 +540,14 @@ function renderShoppingList() {
 }
 
 /**
- * 創建商品元素（左右滑可刪除；點選整列進入編輯）
+ * 創建商品元素（點選整列進入編輯；右上角 × 按鈕可刪除）
  */
 function createProductElement(product) {
-    const container = document.createElement('div');
-    container.className = 'product-swipe-container';
-    container.dataset.productId = product.id;
+    const item = document.createElement('div');
+    item.className = 'product-item';
+    item.dataset.productId = product.id;
+    item.setAttribute('role', 'button');
+    item.tabIndex = 0;
 
     const photo = product.photo;
     const promotionName = priceCalculator.getPromotionName(product.promotion, product);
@@ -556,136 +558,38 @@ function createProductElement(product) {
         ? `<img src="${photo}" class="product-photo-thumbnail" alt="">`
         : '<div class="product-photo-placeholder" aria-hidden="true"></div>';
 
-    container.innerHTML = `
-        <div class="product-swipe-bg" aria-hidden="true"></div>
-        <div class="product-item" role="button" tabindex="0">
-            <div class="product-row">
-                ${photoHtml}
-                <div class="product-name">${escapeHtml(getProductDisplayName(product.name))}</div>
-                <div class="product-meta">
-                    <div class="product-promotion">${promotionHtml}</div>
-                    <div class="product-quantity">×${product.quantity}</div>
-                </div>
-                <div class="product-subtotal-value">$${formatAmount(product.subtotal)}</div>
+    item.innerHTML = `
+        <button type="button" class="product-delete-btn" aria-label="刪除商品" title="刪除商品">×</button>
+        <div class="product-row">
+            ${photoHtml}
+            <div class="product-name">${escapeHtml(getProductDisplayName(product.name))}</div>
+            <div class="product-meta">
+                <div class="product-promotion">${promotionHtml}</div>
+                <div class="product-quantity">×${product.quantity}</div>
             </div>
+            <div class="product-subtotal-value">$${formatAmount(product.subtotal)}</div>
         </div>
     `;
 
-    const item = container.querySelector('.product-item');
-    attachSwipeToDelete(container, item, product.id);
-
-    return container;
-}
-
-/**
- * 綁定左右滑刪除手勢；輕觸／點擊則進入編輯
- */
-function attachSwipeToDelete(container, item, productId) {
-    const DELETE_THRESHOLD = 100;
-    let startX = 0;
-    let startY = 0;
-    let currentX = 0;
-    let isSwiping = false;
-    let isHorizontal = null;
-    let suppressClick = false;
-
-    const resetPosition = () => {
-        item.style.transition = 'transform 0.25s ease-out';
-        item.style.transform = 'translateX(0)';
-        container.classList.remove('swiping');
-    };
-
-    const commitDelete = (direction) => {
-        const offset = direction > 0 ? window.innerWidth : -window.innerWidth;
-        item.style.transition = 'transform 0.25s ease-out, opacity 0.25s ease-out';
-        item.style.transform = `translateX(${offset}px)`;
-        item.style.opacity = '0';
-        container.classList.add('deleting');
-
-        setTimeout(() => {
-            deleteProduct(productId, { skipConfirm: true });
-        }, 250);
-    };
-
-    const openEdit = () => {
-        showEditProductModal(productId);
-    };
+    const deleteBtn = item.querySelector('.product-delete-btn');
+    deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteProduct(product.id);
+    });
 
     item.addEventListener('click', () => {
-        if (suppressClick) {
-            suppressClick = false;
-            return;
-        }
-        openEdit();
+        showEditProductModal(product.id);
     });
 
     item.addEventListener('keydown', (e) => {
+        if (e.target !== item) return;
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            openEdit();
+            showEditProductModal(product.id);
         }
     });
 
-    item.addEventListener('touchstart', (e) => {
-        const touch = e.touches[0];
-        startX = touch.clientX;
-        startY = touch.clientY;
-        currentX = 0;
-        isSwiping = true;
-        isHorizontal = null;
-        suppressClick = false;
-        item.style.transition = 'none';
-        container.classList.add('swiping');
-    }, { passive: true });
-
-    item.addEventListener('touchmove', (e) => {
-        if (!isSwiping) return;
-
-        const touch = e.touches[0];
-        const deltaX = touch.clientX - startX;
-        const deltaY = touch.clientY - startY;
-
-        if (isHorizontal === null) {
-            if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) return;
-            isHorizontal = Math.abs(deltaX) > Math.abs(deltaY);
-            if (!isHorizontal) {
-                isSwiping = false;
-                container.classList.remove('swiping');
-                return;
-            }
-            suppressClick = true;
-        }
-
-        if (!isHorizontal) return;
-
-        e.preventDefault();
-        currentX = deltaX;
-        item.style.transform = `translateX(${currentX}px)`;
-    }, { passive: false });
-
-    item.addEventListener('touchend', () => {
-        if (!isSwiping || isHorizontal !== true) {
-            isSwiping = false;
-            isHorizontal = null;
-            return;
-        }
-
-        isSwiping = false;
-        isHorizontal = null;
-
-        if (Math.abs(currentX) >= DELETE_THRESHOLD) {
-            commitDelete(currentX);
-        } else {
-            resetPosition();
-        }
-    });
-
-    item.addEventListener('touchcancel', () => {
-        isSwiping = false;
-        isHorizontal = null;
-        suppressClick = true;
-        resetPosition();
-    });
+    return item;
 }
 
 /**
@@ -1103,10 +1007,13 @@ function deleteProduct(productId, options = {}) {
         return;
     }
 
-    // Confirm deletion（滑動刪除可略過確認）
+    // Confirm deletion
     if (!options.skipConfirm) {
-        const displayName = getProductDisplayName(product.name);
-        if (!confirm(`確定要刪除「${displayName}」嗎？`)) {
+        const trimmedName = (product.name ?? '').trim();
+        const confirmMessage = trimmedName
+            ? `確定刪除「${trimmedName}」？`
+            : '確定刪除?';
+        if (!confirm(confirmMessage)) {
             return;
         }
     }
