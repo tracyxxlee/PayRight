@@ -70,7 +70,7 @@
 
 ---
 
-## 開發者說明
+## 💻 開發者說明
 
 以下為本機開發、專案結構與 Android 建置指引。
 
@@ -93,7 +93,7 @@ npm run copy:web
 npm run serve
 ```
 
-瀏覽器開啟 `http://127.0.0.1:8080`。請用這個指令，不要用 `python -m http.server`：Windows 上的 Python 常不送 JavaScript 的 Content-Type，本地開發伺服器較穩妥。
+瀏覽器開啟 `http://127.0.0.1:8080`
 
 ### 專案結構
 
@@ -241,22 +241,6 @@ $env:BUILD_TOOLS = "$env:ANDROID_HOME\build-tools\34.0.0"
 - 特價計算引擎  
 - 支援無特價、買一送一、買二送一、第二件半價、X個Y元、自訂小計  
 
-### 開發指南
-
-```bash
-npm run serve
-```
-
-在瀏覽器開啟 `http://127.0.0.1:8080`。
-
-Console 除錯：
-
-```javascript
-// 查看購物清單（回傳的是複本）
-console.table(productManager.getAllProducts());
-```
-
-購物清單只存在這次開啟的記憶體裡。點擊「清空清單」，或在 Console 執行 `productManager.clearAll()`。
 
 ### 資料結構
 
@@ -326,5 +310,5 @@ console.table(productManager.getAllProducts());
 
 ---
 
-**版本**：1.0.0  
-**最後更新**：2026-10-27
+**版本**：1.0.1  
+**最後更新**：2026-12-10
