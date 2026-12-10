@@ -50,7 +50,10 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h3 id="editModalTitle">編輯商品</h3>
-                    <button class="btn-close" id="closeEditBtn">&times;</button>
+                    <div class="modal-header-actions">
+                        <button type="button" id="landmineReportBtn" class="btn-landmine-report">地雷回報</button>
+                        <button class="btn-close" id="closeEditBtn">&times;</button>
+                    </div>
                 </div>
                 <div class="modal-body">
                     <div class="product-photo-preview">
@@ -123,7 +126,6 @@
 
                     <div class="validation-error form-actions-error" id="editAmountError"></div>
                 </div>
-                <button type="button" id="landmineReportBtn" class="btn-landmine-report">地雷回報</button>
                 <div class="form-actions">
                     <button id="cancelEditBtn" class="btn-secondary">取消</button>
                     <button id="confirmEditBtn" class="btn-primary">儲存</button>
@@ -136,45 +138,86 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h3>地雷回報</h3>
-                    <button type="button" class="btn-close" id="closeLandmineReportBtn"
-                        aria-label="關閉">&times;</button>
+                    <button type="button" class="btn-close" id="closeLandmineReportBtn" aria-label="關閉">&times;</button>
                 </div>
                 <div class="modal-body">
-                    <p class="landmine-report-hint">分享文案與標籤照片到社團或訊息，提醒其他用戶注意標價差異。</p>
-                    <div class="landmine-report-photo">
-                        <img id="landmineReportPhoto" src="" alt="商品標籤照片">
-                    </div>
-                    <dl class="landmine-report-summary">
-                        <div class="landmine-report-row">
-                            <dt>日期</dt>
-                            <dd id="landmineReportDate"></dd>
-                        </div>
-                        <div class="landmine-report-row">
-                            <dt>品名</dt>
-                            <dd id="landmineReportName"></dd>
-                        </div>
-                        <div class="landmine-report-row">
-                            <dt>貨架價格</dt>
-                            <dd id="landmineReportPrice"></dd>
-                        </div>
-                    </dl>
+                    <p class="landmine-report-hint">發現標價與結帳不符？回報給大家，一起避免多付！</p>
                     <div class="form-group">
-                        <label for="landmineReportCheckout">結帳金額</label>
-                        <input type="number" id="landmineReportCheckout" class="form-input"
-                            placeholder="實際結帳金額（元）" step="1" min="1" inputmode="numeric">
+                        <label class="landmine-section-label">
+                            <svg class="landmine-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path
+                                    d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z">
+                                </path>
+                                <circle cx="12" cy="13" r="4"></circle>
+                            </svg>
+                            <span>貨架標籤照片</span>
+                        </label>
+                        <div class="landmine-report-photo">
+                            <img id="landmineReportPhoto" src="" alt="商品標籤照片">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="landmineReportCheckout" class="landmine-section-label">
+                            <svg class="landmine-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z">
+                                </path>
+                                <line x1="8" y1="8" x2="16" y2="8"></line>
+                                <line x1="8" y1="12" x2="16" y2="12"></line>
+                                <line x1="8" y1="16" x2="12" y2="16"></line>
+                            </svg>
+                            <span>結帳金額（元）</span>
+                        </label>
+                        <input type="number" id="landmineReportCheckout" class="form-input" placeholder="實際結帳金額"
+                            step="1" min="1" inputmode="numeric">
+                    </div>
+                    <div class="form-group">
+                        <label for="landmineReportText" class="landmine-section-label">
+                            <svg class="landmine-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
+                                <path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"></path>
+                            </svg>
+                            <span>自動產生文案（可自行編輯）</span>
+                        </label>
+                        <textarea id="landmineReportText" class="form-input landmine-report-textarea" rows="7"
+                            placeholder="自動產生回報文案，可自行調整"></textarea>
                     </div>
                     <div class="form-group">
                         <div class="landmine-store-label-row">
-                            <label for="landmineReportStore">分店名稱</label>
+                            <label for="landmineReportStore" class="landmine-section-label">
+                                <svg class="landmine-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M3 9l1-5h16l1 5"></path>
+                                    <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path>
+                                    <path d="M5 12v8h14v-8"></path>
+                                </svg>
+                                <span>回報門市</span>
+                            </label>
                             <button type="button" id="openPxmartMapBtn" class="btn-map-lookup">用地圖找全聯</button>
                         </div>
-                        <input type="text" id="landmineReportStore" class="form-input"
-                            placeholder="例如：全聯某某店（選填）" autocomplete="off">
+                        <div class="landmine-store-input-wrap">
+                            <svg class="landmine-store-pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                <circle cx="12" cy="10" r="3"></circle>
+                            </svg>
+                            <input type="text" id="landmineReportStore" class="form-input landmine-store-input"
+                                placeholder="例如：全聯某某店（選填）" autocomplete="off">
+                        </div>
                         <small class="form-hint">會開啟地圖並搜尋「全聯」；確認店名後填回此欄</small>
                     </div>
                 </div>
                 <div class="form-actions landmine-report-actions">
-                    <button type="button" id="shareLandmineReportBtn" class="btn-primary landmine-share-btn">分享回報</button>
+                    <button type="button" id="shareLandmineReportBtn" class="btn-primary landmine-share-btn">
+                        <svg class="landmine-share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                        <span>分享提醒</span>
+                    </button>
                     <button type="button" id="cancelLandmineReportBtn" class="btn-secondary">取消</button>
                     <button type="button" id="copyLandmineReportBtn" class="btn-secondary">複製文字</button>
                 </div>

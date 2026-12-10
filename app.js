@@ -1281,16 +1281,15 @@ function getLandmineReportFields() {
 
 function buildLandmineReportText({ date, storeName, name, priceLabel, checkoutLabel }) {
     const storeLine = storeName ? storeName : '（未填）';
-    const checkoutLine = checkoutLabel === '（未填）'
-        ? `⚠️ 實際結帳金額：${checkoutLabel}`
-        : `⚠️ 實際結帳金額：${checkoutLabel}（與貨架標價不符，請注意）`;
+    const checkoutLine = `實際結帳金額 ${checkoutLabel}`;
     return [
-        '【別多付・地雷回報】',
+        '⚠️ 【別多付・地雷回報】 ⚠️',
         `日期：${date}`,
         `分店：${storeLine}`,
         `品名：${name}`,
-        `貨架價格：${priceLabel}`,
-        checkoutLine
+        `貨架價格 ${priceLabel}，${checkoutLine}`,
+        '結帳時記得核對金額，一起避免多付！💪',
+        '#地雷回報 #別多付 #價差提醒 #全聯'
     ].join('\n');
 }
 
@@ -1340,7 +1339,7 @@ function buildCurrentLandmineReportText() {
         return null;
     }
 
-    const date = document.getElementById('landmineReportDate').textContent || getLocalDateString();
+    const date = currentLandmineReportDate || getLocalDateString();
     const storeName = document.getElementById('landmineReportStore').value.trim();
     const checkoutAmount = readPositiveInteger(document.getElementById('landmineReportCheckout').value);
     const checkoutLabel = Number.isFinite(checkoutAmount)
@@ -1354,6 +1353,32 @@ function buildCurrentLandmineReportText() {
         priceLabel: fields.priceLabel,
         checkoutLabel
     });
+}
+
+let isLandmineTextManuallyEdited = false;
+let currentLandmineReportDate = '';
+
+function syncLandmineReportText(force = false) {
+    if (!force && isLandmineTextManuallyEdited) {
+        return;
+    }
+    const textarea = document.getElementById('landmineReportText');
+    if (!textarea) {
+        return;
+    }
+    const text = buildCurrentLandmineReportText();
+    if (text) {
+        textarea.value = text;
+    }
+}
+
+function getLandmineReportText() {
+    const textarea = document.getElementById('landmineReportText');
+    const edited = textarea ? textarea.value.trim() : '';
+    if (edited) {
+        return edited;
+    }
+    return buildCurrentLandmineReportText();
 }
 
 function isShareCancelled(error) {
@@ -1428,7 +1453,7 @@ async function shareLandmineReportWeb(text, photoDataUrl) {
 }
 
 async function shareLandmineReport() {
-    const text = buildCurrentLandmineReportText();
+    const text = getLandmineReportText();
     if (!text) {
         showToast('請先填寫品名與價格後再回報', 'warning');
         closeLandmineReportModal();
@@ -1550,13 +1575,12 @@ function openLandmineReportModal() {
         return;
     }
 
-    const date = getLocalDateString();
-    document.getElementById('landmineReportDate').textContent = date;
-    document.getElementById('landmineReportName').textContent = fields.name;
-    document.getElementById('landmineReportPrice').textContent = fields.priceLabel;
+    currentLandmineReportDate = getLocalDateString();
     document.getElementById('landmineReportPhoto').src = getLandmineReportPhoto();
     document.getElementById('landmineReportCheckout').value = '';
     document.getElementById('landmineReportStore').value = '';
+    isLandmineTextManuallyEdited = false;
+    syncLandmineReportText(true);
     showModal(landmineReportModal);
 }
 
@@ -1565,7 +1589,7 @@ function closeLandmineReportModal() {
 }
 
 async function copyLandmineReport() {
-    const text = buildCurrentLandmineReportText();
+    const text = getLandmineReportText();
     if (!text) {
         showToast('請先填寫品名與價格後再回報', 'warning');
         closeLandmineReportModal();
@@ -1645,6 +1669,18 @@ document.getElementById('copyLandmineReportBtn').addEventListener('click', () =>
 
 document.getElementById('openPxmartMapBtn').addEventListener('click', () => {
     openPxmartOnMap();
+});
+
+document.getElementById('landmineReportCheckout').addEventListener('input', () => {
+    syncLandmineReportText();
+});
+
+document.getElementById('landmineReportStore').addEventListener('input', () => {
+    syncLandmineReportText();
+});
+
+document.getElementById('landmineReportText').addEventListener('input', () => {
+    isLandmineTextManuallyEdited = true;
 });
 
 // Close modal when clicking outside
