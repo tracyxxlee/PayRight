@@ -9,181 +9,55 @@
     <meta name="mobile-web-app-capable" content="yes">
     <title>別多付-購物金額統計</title>
     <link rel="stylesheet" href="styles.css">
-    <!-- Tesseract.js：由 npm run copy:web 從套件複製到 vendor/tesseract -->
-    <script src="vendor/tesseract/tesseract.min.js"></script>
 </head>
 
 <body>
     <div class="app-container">
-        <!-- Header -->
-        <header class="app-header">
-            <h1>🛒 別多付-購物金額統計</h1>
-        </header>
-
         <!-- Main Content -->
         <main class="main-content">
-            <!-- Camera Button -->
-            <div class="camera-section">
-                <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display: none;">
-                <button id="cameraBtn" class="btn-camera">
-                    📷 拍照商品標籤
-                </button>
-            </div>
+            <!-- Total Section（置頂，避開狀態列） -->
+            <section id="totalSection" class="total-section" style="display: none;">
+                <div class="total-wrapper">
+                    <span class="total-label">總金額</span>
+                    <span id="totalAmount" class="total-amount">$0</span>
+                </div>
+            </section>
 
             <!-- Shopping List -->
-            <section class="shopping-list-section">
+            <section id="shoppingListSection" class="shopping-list-section" style="display: none;">
                 <div class="section-header">
                     <h2>購物清單</h2>
                     <button id="clearAllBtn" class="btn-clear-all">清空清單</button>
                 </div>
 
                 <div id="shoppingList" class="shopping-list">
-                    <!-- Empty state -->
-                    <div id="emptyState" class="empty-state">
-                        <p>🛍️</p>
-                        <p>尚無商品，請開始拍照掃描</p>
-                    </div>
-
                     <!-- Products will be dynamically added here -->
                 </div>
             </section>
 
-            <!-- Total Section -->
-            <section class="total-section">
-                <div class="total-wrapper">
-                    <span class="total-label">總金額</span>
-                    <span id="totalAmount" class="total-amount">$0</span>
-                </div>
-            </section>
+            <!-- Camera Button（底部正中央） -->
+            <div class="camera-section">
+                <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display: none;">
+                <button id="cameraBtn" class="btn-camera">
+                    <span class="btn-camera-icon" aria-hidden="true">📷</span>
+                    <span>新增商品</span>
+                </button>
+            </div>
         </main>
 
-        <!-- Photo Preview Modal -->
-        <div id="photoPreviewModal" class="modal">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h3>照片預覽</h3>
-                    <button class="btn-close" id="closePreviewBtn">&times;</button>
-                </div>
-                <div class="modal-body">
-                    <img id="previewImage" src="" alt="商品照片">
-                    <div class="preview-actions">
-                        <button id="retakeBtn" class="btn-secondary">重新拍照</button>
-                        <button id="confirmPhotoBtn" class="btn-primary">確認使用</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- OCR Result Confirmation Modal -->
-        <div id="ocrResultModal" class="modal">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h3>確認商品資訊</h3>
-                    <button class="btn-close" id="closeOcrBtn">&times;</button>
-                </div>
-                <div class="modal-body">
-                    <div class="ocr-photo-preview">
-                        <img id="ocrPhotoPreview" src="" alt="商品照片">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="productName">品名</label>
-                        <input type="text" id="productName" class="form-input" placeholder="請輸入商品名稱" required>
-                    </div>
-
-                    <div class="form-group" id="productPriceGroup">
-                        <label for="productPrice">單價 (元)</label>
-                        <input type="number" id="productPrice" class="form-input" placeholder="請輸入價格" step="1" min="0">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="productQuantity">數量</label>
-                        <input type="number" id="productQuantity" class="form-input" value="1" min="1" step="1"
-                            inputmode="numeric" required>
-                        <div class="validation-error" id="quantityError"></div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="promotionType">特價活動</label>
-                        <select id="promotionType" class="form-select">
-                            <option value="none">無特價</option>
-                            <option value="buy_one_get_one">買一送一</option>
-                            <option value="buy_two_get_one">買二送一</option>
-                            <option value="second_half">第二件半價</option>
-                            <option value="bulk_discount">X個Y元</option>
-                            <option value="custom_subtotal">自訂小計金額</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group" id="customSubtotalGroup" style="display: none;">
-                        <label for="productCustomSubtotal">自訂小計 (元)</label>
-                        <input type="number" id="productCustomSubtotal" class="form-input" placeholder="請輸入自訂小計"
-                            step="0.01" min="0">
-                        <small class="form-hint">適用於非內建特價規則，如買三送一</small>
-                    </div>
-
-                    <div class="form-group" id="bulkDiscountGroup" style="display: none;">
-                        <label>X個Y元設定</label>
-                        <div style="display: flex; gap: 10px; align-items: center;">
-                            <input type="number" id="bulkQuantity" class="form-input" placeholder="X (數量)" min="1"
-                                step="1" style="flex: 1;">
-                            <span>個</span>
-                            <input type="number" id="bulkPrice" class="form-input" placeholder="Y (價格)" min="1" step="1"
-                                style="flex: 1;">
-                            <span>元</span>
-                        </div>
-                        <small class="form-hint">例如: 3個100元</small>
-                    </div>
-
-                    <div class="form-actions">
-                        <button id="cancelOcrBtn" class="btn-secondary">取消</button>
-                        <button id="confirmOcrBtn" class="btn-primary">確認加入</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Product Edit Modal -->
+        <!-- Product Edit Modal（新增／編輯共用） -->
         <div id="editProductModal" class="modal">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3>編輯商品</h3>
-                    <button class="btn-close" id="closeEditBtn">&times;</button>
+                    <h3 id="editModalTitle">編輯商品</h3>
+                    <div class="modal-header-actions">
+                        <button type="button" id="landmineReportBtn" class="btn-landmine-report">地雷回報</button>
+                        <button class="btn-close" id="closeEditBtn">&times;</button>
+                    </div>
                 </div>
                 <div class="modal-body">
-                    <div class="ocr-photo-preview">
-                        <img id="editPhotoPreview" src="" alt="商品照片">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="editProductName">品名</label>
-                        <input type="text" id="editProductName" class="form-input" placeholder="請輸入商品名稱" required>
-                    </div>
-
-                    <div class="form-group" id="editProductPriceGroup">
-                        <label for="editProductPrice">單價 (元)</label>
-                        <input type="number" id="editProductPrice" class="form-input" placeholder="請輸入價格" step="0.01"
-                            min="0" required>
-                    </div>
-
-                    <div class="form-group" id="editBulkDiscountGroup" style="display: none;">
-                        <label>X個Y元設定</label>
-                        <div style="display: flex; gap: 10px; align-items: center;">
-                            <input type="number" id="editBulkQuantity" class="form-input" placeholder="X (數量)" min="1"
-                                step="1" style="flex: 1;">
-                            <span>個</span>
-                            <input type="number" id="editBulkPrice" class="form-input" placeholder="Y (價格)" min="1"
-                                step="1" style="flex: 1;">
-                            <span>元</span>
-                        </div>
-                        <small class="form-hint">例如: 3個100元</small>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="editProductQuantity">數量</label>
-                        <input type="number" id="editProductQuantity" class="form-input" value="1" min="1" step="1"
-                            inputmode="numeric" required>
-                        <div class="validation-error" id="editQuantityError"></div>
+                    <div class="product-photo-preview">
+                        <img id="editPhotoPreview" src="" alt="商品照片" title="點擊查看完整圖片">
                     </div>
 
                     <div class="form-group">
@@ -194,37 +68,176 @@
                             <option value="buy_two_get_one">買二送一</option>
                             <option value="second_half">第二件半價</option>
                             <option value="bulk_discount">X個Y元</option>
-                            <option value="custom_subtotal">自訂小計金額</option>
+                            <option value="custom_subtotal">自訂小計</option>
                         </select>
                     </div>
 
                     <div class="form-group" id="editCustomSubtotalGroup" style="display: none;">
                         <label for="editCustomSubtotal">自訂小計 (元)</label>
-                        <input type="number" id="editCustomSubtotal" class="form-input" placeholder="請輸入自訂小計"
-                            step="0.01" min="0">
+                        <input type="number" id="editCustomSubtotal" class="form-input" placeholder="請輸入自訂小計金額" step="1"
+                            min="1" inputmode="numeric">
+                        <div class="validation-error" id="editCustomSubtotalError"></div>
                         <small class="form-hint">適用於非內建特價規則，如買三送一</small>
                     </div>
 
-                    <div class="form-actions">
-                        <button id="cancelEditBtn" class="btn-secondary">取消</button>
-                        <button id="confirmEditBtn" class="btn-primary">儲存變更</button>
+                    <div class="form-group" id="editBulkDiscountGroup" style="display: none;">
+                        <label>X個Y元設定</label>
+                        <div class="bulk-discount-row">
+                            <div class="bulk-discount-field">
+                                <div class="bulk-discount-input-wrap">
+                                    <input type="number" id="editBulkQuantity" class="form-input" placeholder="X (數量)"
+                                        min="1" step="1" inputmode="numeric">
+                                    <span>個</span>
+                                </div>
+                                <div class="validation-error" id="editBulkQuantityError"></div>
+                            </div>
+                            <div class="bulk-discount-field">
+                                <div class="bulk-discount-input-wrap">
+                                    <input type="number" id="editBulkPrice" class="form-input" placeholder="Y (價格)"
+                                        min="1" step="1" inputmode="numeric">
+                                    <span>元</span>
+                                </div>
+                                <div class="validation-error" id="editBulkPriceError"></div>
+                            </div>
+                        </div>
+                        <small class="form-hint">例如: 3個100元</small>
                     </div>
+
+                    <div class="form-row-2col">
+                        <div class="form-group" id="editProductQuantityGroup">
+                            <label for="editProductQuantity">數量</label>
+                            <input type="number" id="editProductQuantity" class="form-input" value="1" min="1" step="1"
+                                inputmode="numeric" required>
+                            <div class="validation-error" id="editQuantityError"></div>
+                        </div>
+                        <div class="form-group" id="editProductPriceGroup">
+                            <label for="editProductPrice">單價 (元)</label>
+                            <input type="number" id="editProductPrice" class="form-input" placeholder="請輸入價格" step="1"
+                                min="1" inputmode="numeric" required>
+                            <div class="validation-error" id="editPriceError"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editProductName">品名</label>
+                        <input type="text" id="editProductName" class="form-input" placeholder="請輸入商品名稱" required>
+                        <div class="validation-error" id="editNameError"></div>
+                    </div>
+
+                    <div class="validation-error form-actions-error" id="editAmountError"></div>
+                </div>
+                <div class="form-actions">
+                    <button id="cancelEditBtn" class="btn-secondary">取消</button>
+                    <button id="confirmEditBtn" class="btn-primary">儲存</button>
                 </div>
             </div>
         </div>
 
-        <!-- Loading Overlay -->
-        <div id="loadingOverlay" class="loading-overlay">
-            <div class="loading-spinner"></div>
-            <p id="loadingText">處理中...</p>
-            <button type="button" id="loadingCancelBtn" class="btn-secondary loading-cancel-btn" hidden>取消辨識</button>
+        <!-- Landmine Report Modal -->
+        <div id="landmineReportModal" class="modal landmine-report-modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>地雷回報</h3>
+                    <button type="button" class="btn-close" id="closeLandmineReportBtn" aria-label="關閉">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p class="landmine-report-hint">發現標價與結帳不符？回報給大家，一起避免多付！</p>
+                    <div class="form-group">
+                        <label class="landmine-section-label">
+                            <svg class="landmine-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path
+                                    d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z">
+                                </path>
+                                <circle cx="12" cy="13" r="4"></circle>
+                            </svg>
+                            <span>貨架標籤照片</span>
+                        </label>
+                        <div class="landmine-report-photo">
+                            <img id="landmineReportPhoto" src="" alt="商品標籤照片">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="landmineReportCheckout" class="landmine-section-label">
+                            <svg class="landmine-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z">
+                                </path>
+                                <line x1="8" y1="8" x2="16" y2="8"></line>
+                                <line x1="8" y1="12" x2="16" y2="12"></line>
+                                <line x1="8" y1="16" x2="12" y2="16"></line>
+                            </svg>
+                            <span>結帳金額（元）</span>
+                        </label>
+                        <input type="number" id="landmineReportCheckout" class="form-input" placeholder="實際結帳金額"
+                            step="1" min="1" inputmode="numeric">
+                    </div>
+                    <div class="form-group">
+                        <label for="landmineReportText" class="landmine-section-label">
+                            <svg class="landmine-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
+                                <path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"></path>
+                            </svg>
+                            <span>自動產生文案（可自行編輯）</span>
+                        </label>
+                        <textarea id="landmineReportText" class="form-input landmine-report-textarea" rows="7"
+                            placeholder="自動產生回報文案，可自行調整"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <div class="landmine-store-label-row">
+                            <label for="landmineReportStore" class="landmine-section-label">
+                                <svg class="landmine-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M3 9l1-5h16l1 5"></path>
+                                    <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path>
+                                    <path d="M5 12v8h14v-8"></path>
+                                </svg>
+                                <span>回報門市</span>
+                            </label>
+                            <button type="button" id="openPxmartMapBtn" class="btn-map-lookup">用地圖找全聯</button>
+                        </div>
+                        <div class="landmine-store-input-wrap">
+                            <svg class="landmine-store-pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                <circle cx="12" cy="10" r="3"></circle>
+                            </svg>
+                            <input type="text" id="landmineReportStore" class="form-input landmine-store-input"
+                                placeholder="例如：全聯某某店（選填）" autocomplete="off">
+                        </div>
+                        <small class="form-hint">會開啟地圖並搜尋「全聯」；確認店名後填回此欄</small>
+                    </div>
+                </div>
+                <div class="form-actions landmine-report-actions">
+                    <button type="button" id="shareLandmineReportBtn" class="btn-primary landmine-share-btn">
+                        <svg class="landmine-share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                        <span>分享提醒</span>
+                    </button>
+                    <button type="button" id="cancelLandmineReportBtn" class="btn-secondary">取消</button>
+                    <button type="button" id="copyLandmineReportBtn" class="btn-secondary">複製文字</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Full Image Viewer -->
+        <div id="fullImageModal" class="modal">
+            <div class="full-image-content">
+                <button type="button" class="btn-close full-image-close" id="closeFullImageBtn"
+                    aria-label="關閉">&times;</button>
+                <img id="fullImageView" src="" alt="完整商品照片">
+            </div>
         </div>
 
         <!-- Toast Notification -->
         <div id="toast" class="toast"></div>
     </div>
 
-    <script src="ocr-service.js"></script>
+    <script src="error-reporter.js"></script>
     <script src="product-manager.js"></script>
     <script src="price-calculator.js"></script>
     <script src="app.js"></script>
